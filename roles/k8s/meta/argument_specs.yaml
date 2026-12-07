@@ -16,6 +16,28 @@ argument_specs:
         description:
           - Specifies the Kubernetes namespace targeted by the task.
           - "Example: C(chaguar)."
+      k8s_manifests_root: &k8s_manifests_root
+        type: str
+        required: true
+        description:
+          - Control-node directory holding the rendered k8s manifests, one directory per owner, safe to commit to Git.
+          - "Example: C(out/k8s)."
+      k8s_manifests_private_root: &k8s_manifests_private_root
+        type: str
+        required: true
+        description:
+          - Control-node directory holding the rendered Secrets, one directory per owner, kept apart from the other manifests.
+          - "Example: C(out/k8s-private)."
+      k8s_owner: &k8s_owner
+        type: str
+        required: true
+        description:
+          - Owner of this host's rendered manifests, the organization name or C(network) for hosts without one.
+          - "Example: C(OrdererOrg1)."
+      k8s_apply: &k8s_apply
+        type: bool
+        description:
+          - Applies the rendered manifests to the cluster, C(true) when not set; when C(false), the k8s tasks only write the files.
       k8s_create_namespace: &k8s_create_namespace
         type: bool
         default: true
@@ -128,10 +150,11 @@ argument_specs:
     description:
       - Creates or updates the named Kubernetes namespace resource in the target cluster.
       - Uses the control-node kubeconfig and the kubernetes.core collection to apply a Namespace object named by C(k8s_namespace).
-      - Skips the task when C(k8s_create_namespace) is false.
+      - Skips the task when C(k8s_create_namespace) or C(k8s_apply) is false.
     options:
       k8s_namespace: *k8s_namespace
       k8s_create_namespace: *k8s_create_namespace
+      k8s_apply: *k8s_apply
 
   registry/create_pull_secret:
     short_description: Create a Kubernetes image pull secret
@@ -193,3 +216,12 @@ argument_specs:
     options:
       k8s_namespace: *k8s_namespace
       k8s_rbac_resource_name: *k8s_rbac_resource_name
+
+  manifests/owner:
+    short_description: Render the kustomization of an owner's manifests
+    description:
+      - Removes the component directories of hosts that the owner no longer has, in both trees, and renders a kustomization.yaml that lists every manifest in the owner's directory, whichever role rendered it.
+    options:
+      k8s_manifests_root: *k8s_manifests_root
+      k8s_manifests_private_root: *k8s_manifests_private_root
+      k8s_owner: *k8s_owner

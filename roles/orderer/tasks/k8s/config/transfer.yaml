@@ -21,13 +21,25 @@
   register: orderer_slurp_genesis
 
 # =========================
-# Apply ConfigMap
+# Render and apply ConfigMap
 # =========================
-- name: Apply Chaguar Orderer ConfigMap
+- name: Create Chaguar Orderer manifest directory
+  ansible.builtin.file:
+    path: "{{ k8s_manifests_dir }}"
+    state: directory
+    mode: "0o755"
+
+- name: Render Chaguar Orderer ConfigMap
   vars:
     orderer_k8s_genesis_block_b64: "{{ orderer_slurp_genesis.content }}"
+  ansible.builtin.template:
+    src: k8s/configmap.yaml.j2
+    dest: "{{ k8s_manifests_dir }}/configmap.yaml"
+    mode: "0o644"
+
+- name: Apply Chaguar Orderer ConfigMap
   kubernetes.core.k8s:
     state: present
     namespace: "{{ k8s_namespace | default('default') }}"
-    template:
-      path: k8s/configmap.yaml.j2
+    src: "{{ k8s_manifests_dir }}/configmap.yaml"
+  when: k8s_apply | default(true) | bool

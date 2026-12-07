@@ -13,6 +13,7 @@
   - [get\_namespaces](#get_namespaces)
   - [rbac/apply](#rbacapply)
   - [rbac/rm](#rbacrm)
+  - [manifests/owner](#manifestsowner)
 
 ## Role Defaults
 
@@ -32,7 +33,7 @@ ansible-doc -t role lfdt.chaguar.k8s
 
 > Ensure a Kubernetes namespace exists
 
-Creates or updates the named Kubernetes namespace resource in the target cluster. Uses the control-node kubeconfig and the kubernetes.core collection to apply a Namespace object named by `k8s_namespace`. Skips the task when `k8s_create_namespace` is false.
+Creates or updates the named Kubernetes namespace resource in the target cluster. Uses the control-node kubeconfig and the kubernetes.core collection to apply a Namespace object named by `k8s_namespace`. Skips the task when `k8s_create_namespace` or `k8s_apply` is false.
 
 ```yaml
 - name: Ensure a Kubernetes namespace exists
@@ -41,6 +42,8 @@ Creates or updates the named Kubernetes namespace resource in the target cluster
     k8s_namespace: "chaguar"
     # Controls whether the namespace creation task applies the namespace resource. When `false`, the namespace creation task is skipped.
     k8s_create_namespace: true
+    # Applies the rendered manifests to the cluster, `true` when not set; when `false`, the k8s tasks only write the files.
+    k8s_apply: false
   ansible.builtin.include_role:
     name: lfdt.chaguar.k8s
     tasks_from: namespace/create
@@ -168,4 +171,24 @@ Deletes the ClusterRoleBinding, ClusterRole, and ServiceAccount previously creat
   ansible.builtin.include_role:
     name: lfdt.chaguar.k8s
     tasks_from: rbac/rm
+```
+
+### manifests/owner
+
+> Render the kustomization of an owner's manifests
+
+Removes the component directories of hosts that the owner no longer has, in both trees, and renders a kustomization.yaml that lists every manifest in the owner's directory, whichever role rendered it.
+
+```yaml
+- name: Render the kustomization of an owner's manifests
+  vars:
+    # Control-node directory holding the rendered k8s manifests, one directory per owner, safe to commit to Git.
+    k8s_manifests_root: "out/k8s"
+    # Control-node directory holding the rendered Secrets, one directory per owner, kept apart from the other manifests.
+    k8s_manifests_private_root: "out/k8s-private"
+    # Owner of this host's rendered manifests, the organization name or `network` for hosts without one.
+    k8s_owner: "OrdererOrg1"
+  ansible.builtin.include_role:
+    name: lfdt.chaguar.k8s
+    tasks_from: manifests/owner
 ```

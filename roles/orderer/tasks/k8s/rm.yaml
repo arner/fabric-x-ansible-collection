@@ -11,6 +11,7 @@
     kind: StatefulSet
     name: "{{ orderer_k8s_resource_name }}"
     namespace: "{{ k8s_namespace | default('default') }}"
+  when: k8s_apply | default(true) | bool
 
 - name: Delete Chaguar Orderer Service
   kubernetes.core.k8s:
@@ -19,6 +20,7 @@
     kind: Service
     name: "{{ orderer_k8s_resource_name }}"
     namespace: "{{ k8s_namespace | default('default') }}"
+  when: k8s_apply | default(true) | bool
 
 - name: Delete Chaguar Orderer NodePort Service
   kubernetes.core.k8s:
@@ -28,6 +30,7 @@
     name: "{{ orderer_k8s_resource_name }}-nodeport"
     namespace: "{{ k8s_namespace | default('default') }}"
   when:
+    - k8s_apply | default(true) | bool
     - orderer_k8s_rpc_node_port is defined or
       orderer_k8s_metrics_node_port is defined
 
@@ -39,5 +42,21 @@
     name: "{{ orderer_k8s_resource_name }}-loadbalancer"
     namespace: "{{ k8s_namespace | default('default') }}"
   when:
+    - k8s_apply | default(true) | bool
     - orderer_k8s_loadbalancer_expose_rpc_port or
       orderer_k8s_loadbalancer_expose_metrics_port
+
+- name: Remove Chaguar Orderer workload manifests
+  ansible.builtin.file:
+    path: "{{ k8s_manifests_dir }}/{{ item }}"
+    state: absent
+  loop:
+    - statefulset.yaml
+    - service.yaml
+    - service-nodeport.yaml
+    - service-loadbalancer.yaml
+
+- name: Render the kustomization of the Chaguar Orderer owner
+  ansible.builtin.include_role:
+    name: lfdt.chaguar.k8s
+    tasks_from: manifests/owner

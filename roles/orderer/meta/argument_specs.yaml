@@ -143,6 +143,28 @@ argument_specs:
         default: 120
         description:
           - "Seconds to wait for the orderer StatefulSet rollout."
+      k8s_manifests_private_root: &k8s_manifests_private_root
+        type: str
+        required: true
+        description:
+          - "Control-node directory holding the rendered Secrets, one directory per owner, kept apart from the other manifests."
+          - "Example: C(out/k8s-private)."
+      k8s_manifests_dir: &k8s_manifests_dir
+        type: str
+        required: true
+        description:
+          - "Directory of this host's rendered manifests, inside its owner's directory."
+          - "Example: C(out/k8s/OrdererOrg1/orderer-router-1)."
+      k8s_manifests_private_dir: &k8s_manifests_private_dir
+        type: str
+        required: true
+        description:
+          - "Directory of this host's rendered Secrets, inside its owner's directory in the private tree."
+          - "Example: C(out/k8s-private/OrdererOrg1/orderer-router-1)."
+      k8s_apply: &k8s_apply
+        type: bool
+        description:
+          - "Applies the rendered manifests to the cluster, C(true) when not set; when C(false), the k8s tasks only write the files."
       orderer_k8s_fs_group: &orderer_k8s_fs_group
         type: int
         default: 10001
@@ -1072,6 +1094,8 @@ argument_specs:
       orderer_k8s_loadbalancer_expose_rpc_port: *orderer_k8s_loadbalancer_expose_rpc_port
       orderer_k8s_loadbalancer_expose_metrics_port: *orderer_k8s_loadbalancer_expose_metrics_port
       k8s_resources: *k8s_resources
+      k8s_manifests_dir: *k8s_manifests_dir
+      k8s_apply: *k8s_apply
 
   k8s/ping:
     short_description: Check that the orderer Kubernetes services are reachable
@@ -1089,10 +1113,12 @@ argument_specs:
     short_description: Remove the orderer Kubernetes workload
     description:
       - "Deletes the orderer StatefulSet and Services from the configured namespace."
-      - "Leaves ConfigMap, Secret, and PVC artifacts for explicit config, crypto, or data cleanup entrypoints."
+      - "Removes their rendered manifests and leaves ConfigMap, Secret, and PVC artifacts for explicit config, crypto, or data cleanup entrypoints."
     options:
       orderer_k8s_resource_name: *orderer_k8s_resource_name
       k8s_namespace: *k8s_namespace
+      k8s_manifests_dir: *k8s_manifests_dir
+      k8s_apply: *k8s_apply
 
       orderer_k8s_rpc_node_port: *orderer_k8s_rpc_node_port
       orderer_k8s_loadbalancer_expose_rpc_port: *orderer_k8s_loadbalancer_expose_rpc_port
@@ -1133,15 +1159,19 @@ argument_specs:
       orderer_operations_mtls_orgs: *orderer_operations_mtls_orgs
       organization: *organization
       k8s_namespace: *k8s_namespace
+      k8s_manifests_dir: *k8s_manifests_dir
+      k8s_apply: *k8s_apply
 
   k8s/config/rm:
     short_description: Remove the orderer Kubernetes ConfigMap
     description:
       - "Deletes the ConfigMap that holds orderer configuration, genesis material, and optional mTLS CA bundles."
-      - "Does not remove the local generated config directory."
+      - "Removes its rendered manifest, but not the local generated config directory."
     options:
       orderer_k8s_resource_name: *orderer_k8s_resource_name
       k8s_namespace: *k8s_namespace
+      k8s_manifests_dir: *k8s_manifests_dir
+      k8s_apply: *k8s_apply
 
   k8s/crypto/transfer:
     short_description: Create the orderer Kubernetes Secret
@@ -1157,15 +1187,20 @@ argument_specs:
       orderer_k8s_part_of: *orderer_k8s_part_of
       orderer_component_type: *orderer_component_type
       k8s_namespace: *k8s_namespace
+      k8s_manifests_private_root: *k8s_manifests_private_root
+      k8s_manifests_private_dir: *k8s_manifests_private_dir
+      k8s_apply: *k8s_apply
 
   k8s/crypto/rm:
     short_description: Remove the orderer Kubernetes Secret
     description:
       - "Deletes the Secret that stores orderer MSP and TLS material."
-      - "Does not remove the local MSP and TLS directories under the orderer config path."
+      - "Removes its rendered manifest from the private tree, but not the local MSP and TLS directories under the orderer config path."
     options:
       orderer_k8s_resource_name: *orderer_k8s_resource_name
       k8s_namespace: *k8s_namespace
+      k8s_manifests_private_dir: *k8s_manifests_private_dir
+      k8s_apply: *k8s_apply
 
   prometheus/get_scrapers:
     short_description: Build Prometheus scrape targets for orderer hosts

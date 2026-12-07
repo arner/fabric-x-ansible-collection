@@ -1,0 +1,45 @@
+#
+# Copyright IBM Corp. All Rights Reserved.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+# Component directories are named after inventory hosts. A directory whose host
+# is no longer in the inventory with this owner is removed, in both trees, so a
+# GitOps tool also prunes its objects. `hostvars` covers the whole inventory,
+# also when the play runs with --limit.
+- name: Find the component directories of the owner
+  ansible.builtin.find:
+    paths:
+      - "{{ k8s_manifests_root }}/{{ k8s_owner }}"
+      - "{{ k8s_manifests_private_root }}/{{ k8s_owner }}"
+    file_type: directory
+  register: k8s_manifests_component_dirs
+
+- name: Remove the component directories of hosts the owner no longer has
+  vars:
+    k8s_manifests_owned_hosts: >-
+      {{ groups['all'] | select('in', hostvars) | map('extract', hostvars)
+         | selectattr('k8s_owner', 'defined') | selectattr('k8s_owner', 'equalto', k8s_owner)
+         | map(attribute='inventory_hostname') | list }}
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ k8s_manifests_component_dirs.files | map(attribute='path') | sort }}"
+  when: item | basename not in k8s_manifests_owned_hosts
+
+# Lists every manifest in the owner's component directories, whichever role
+# rendered it, so `kubectl diff -k`, Argo CD and Flux can use the directory.
+- name: Find the manifests of the owner
+  ansible.builtin.find:
+    paths: "{{ k8s_manifests_root }}/{{ k8s_owner }}"
+    patterns: "*.yaml"
+    recurse: true
+    excludes: kustomization.yaml
+  register: k8s_manifests_files
+
+- name: Render the owner's kustomization
+  ansible.builtin.template:
+    src: manifests/kustomization.yaml.j2
+    dest: "{{ k8s_manifests_root }}/{{ k8s_owner }}/kustomization.yaml"
+    mode: "0o644"

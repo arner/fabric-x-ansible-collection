@@ -13,40 +13,102 @@
     tasks_from: namespace/create
 
 # =========================
-# Apply Resources
+# Render and apply resources
 # =========================
+- name: Create Chaguar Orderer manifest directory
+  ansible.builtin.file:
+    path: "{{ k8s_manifests_dir }}"
+    state: directory
+    mode: "0o755"
+
+- name: Render Chaguar Orderer Service
+  ansible.builtin.template:
+    src: k8s/service.yaml.j2
+    dest: "{{ k8s_manifests_dir }}/service.yaml"
+    mode: "0o644"
+
 - name: Apply Chaguar Orderer Service
   kubernetes.core.k8s:
     state: present
     namespace: "{{ k8s_namespace | default('default') }}"
-    template:
-      path: k8s/service.yaml.j2
+    src: "{{ k8s_manifests_dir }}/service.yaml"
+  when: k8s_apply | default(true) | bool
+
+- name: Render Chaguar Orderer NodePort Service
+  ansible.builtin.template:
+    src: k8s/service-nodeport.yaml.j2
+    dest: "{{ k8s_manifests_dir }}/service-nodeport.yaml"
+    mode: "0o644"
+  when:
+    - orderer_k8s_rpc_node_port is defined or
+      orderer_k8s_metrics_node_port is defined
 
 - name: Apply Chaguar Orderer NodePort Service
   kubernetes.core.k8s:
     state: present
     namespace: "{{ k8s_namespace | default('default') }}"
-    template:
-      path: k8s/service-nodeport.yaml.j2
+    src: "{{ k8s_manifests_dir }}/service-nodeport.yaml"
   when:
+    - k8s_apply | default(true) | bool
     - orderer_k8s_rpc_node_port is defined or
       orderer_k8s_metrics_node_port is defined
+
+# Keeps the directory in line with the inventory; deleting the Service from the
+# cluster is a separate change.
+- name: Remove disabled Chaguar Orderer NodePort Service manifest
+  ansible.builtin.file:
+    path: "{{ k8s_manifests_dir }}/service-nodeport.yaml"
+    state: absent
+  when:
+    - orderer_k8s_rpc_node_port is not defined
+    - orderer_k8s_metrics_node_port is not defined
+
+- name: Render Chaguar Orderer LoadBalancer Service
+  ansible.builtin.template:
+    src: k8s/service-loadbalancer.yaml.j2
+    dest: "{{ k8s_manifests_dir }}/service-loadbalancer.yaml"
+    mode: "0o644"
+  when:
+    - orderer_k8s_loadbalancer_expose_rpc_port or
+      orderer_k8s_loadbalancer_expose_metrics_port
 
 - name: Apply Chaguar Orderer LoadBalancer Service
   kubernetes.core.k8s:
     state: present
     namespace: "{{ k8s_namespace | default('default') }}"
-    template:
-      path: k8s/service-loadbalancer.yaml.j2
+    src: "{{ k8s_manifests_dir }}/service-loadbalancer.yaml"
   when:
+    - k8s_apply | default(true) | bool
     - orderer_k8s_loadbalancer_expose_rpc_port or
       orderer_k8s_loadbalancer_expose_metrics_port
+
+- name: Remove disabled Chaguar Orderer LoadBalancer Service manifest
+  ansible.builtin.file:
+    path: "{{ k8s_manifests_dir }}/service-loadbalancer.yaml"
+    state: absent
+  when:
+    - not orderer_k8s_loadbalancer_expose_rpc_port
+    - not orderer_k8s_loadbalancer_expose_metrics_port
+
+- name: Render Chaguar Orderer StatefulSet
+  ansible.builtin.template:
+    src: k8s/statefulset.yaml.j2
+    dest: "{{ k8s_manifests_dir }}/statefulset.yaml"
+    mode: "0o644"
 
 - name: Apply Chaguar Orderer StatefulSet
   kubernetes.core.k8s:
     state: present
     namespace: "{{ k8s_namespace | default('default') }}"
-    template:
-      path: k8s/statefulset.yaml.j2
+    src: "{{ k8s_manifests_dir }}/statefulset.yaml"
     wait: true
     wait_timeout: "{{ orderer_k8s_wait_timeout }}"
+  when: k8s_apply | default(true) | bool
+
+# =========================
+# Owner kustomization
+# =========================
+- name: Render the kustomization of the Chaguar Orderer owner
+  ansible.builtin.include_role:
+    name: lfdt.chaguar.k8s
+    tasks_from: manifests/owner

@@ -10,6 +10,7 @@ kind: Service
 metadata:
   # LoadBalancer Service -- exposes Chaguar Orderer outside the cluster for external clients.
   name: {{ orderer_k8s_resource_name }}-loadbalancer
+  namespace: {{ k8s_namespace | default('default') }}
   labels:
     app.kubernetes.io/name: {{ orderer_k8s_resource_name }}
     app.kubernetes.io/component: {{ orderer_component_type }}

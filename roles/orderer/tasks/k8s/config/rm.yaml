@@ -11,3 +11,14 @@
     kind: ConfigMap
     name: "{{ orderer_k8s_resource_name }}-config"
     namespace: "{{ k8s_namespace | default('default') }}"
+  when: k8s_apply | default(true) | bool
+
+- name: Remove Chaguar Orderer ConfigMap manifest
+  ansible.builtin.file:
+    path: "{{ k8s_manifests_dir }}/configmap.yaml"
+    state: absent
+
+- name: Render the kustomization of the Chaguar Orderer owner
+  ansible.builtin.include_role:
+    name: lfdt.chaguar.k8s
+    tasks_from: manifests/owner

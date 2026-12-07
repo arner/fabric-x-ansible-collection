@@ -11,3 +11,10 @@
     kind: Secret
     name: "{{ orderer_k8s_resource_name }}-secret"
     namespace: "{{ k8s_namespace | default('default') }}"
+  when: k8s_apply | default(true) | bool
+
+# The private directory only holds the Secret.
+- name: Remove Chaguar Orderer Secret manifest
+  ansible.builtin.file:
+    path: "{{ k8s_manifests_private_dir }}"
+    state: absent

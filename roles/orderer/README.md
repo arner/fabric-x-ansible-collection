@@ -1043,6 +1043,10 @@ Creates the orderer Kubernetes Service, StatefulSet, and optional NodePort and L
       limits:
         memory: "2Gi"
         cpu: "1000m"
+    # Directory of this host's rendered manifests, inside its owner's directory.
+    k8s_manifests_dir: "out/k8s/OrdererOrg1/orderer-router-1"
+    # Applies the rendered manifests to the cluster, `true` when not set; when `false`, the k8s tasks only write the files.
+    k8s_apply: false
   ansible.builtin.include_role:
     name: lfdt.chaguar.orderer
     tasks_from: k8s/start
@@ -1078,7 +1082,7 @@ Probes configured Kubernetes NodePort values and LoadBalancer-exposed service po
 
 > Remove the orderer Kubernetes workload
 
-Deletes the orderer StatefulSet and Services from the configured namespace. Leaves ConfigMap, Secret, and PVC artifacts for explicit config, crypto, or data cleanup entrypoints.
+Deletes the orderer StatefulSet and Services from the configured namespace. Removes their rendered manifests and leaves ConfigMap, Secret, and PVC artifacts for explicit config, crypto, or data cleanup entrypoints.
 
 ```yaml
 - name: Remove the orderer Kubernetes workload
@@ -1087,6 +1091,10 @@ Deletes the orderer StatefulSet and Services from the configured namespace. Leav
     orderer_k8s_resource_name: "{{ inventory_hostname }}"
     # Kubernetes namespace used for orderer resources.
     k8s_namespace: "chaguar-orderer"
+    # Directory of this host's rendered manifests, inside its owner's directory.
+    k8s_manifests_dir: "out/k8s/OrdererOrg1/orderer-router-1"
+    # Applies the rendered manifests to the cluster, `true` when not set; when `false`, the k8s tasks only write the files.
+    k8s_apply: false
     # Kubernetes NodePort value used by the external RPC Service port. Defining this variable enables the NodePort Service; the value is set as the static `nodePort` in the Service spec.
     orderer_k8s_rpc_node_port: 31050
     # Set to `true` to create a LoadBalancer Service entry that exposes the RPC port externally. When undefined or `false`, the RPC port is not included in the LoadBalancer Service.
@@ -1182,6 +1190,10 @@ Slurps the generated genesis block and renders the orderer ConfigMap. Includes t
         secret: "orderer-router-1PWD"
     # Kubernetes namespace used for orderer resources.
     k8s_namespace: "chaguar-orderer"
+    # Directory of this host's rendered manifests, inside its owner's directory.
+    k8s_manifests_dir: "out/k8s/OrdererOrg1/orderer-router-1"
+    # Applies the rendered manifests to the cluster, `true` when not set; when `false`, the k8s tasks only write the files.
+    k8s_apply: false
   ansible.builtin.include_role:
     name: lfdt.chaguar.orderer
     tasks_from: k8s/config/transfer
@@ -1191,7 +1203,7 @@ Slurps the generated genesis block and renders the orderer ConfigMap. Includes t
 
 > Remove the orderer Kubernetes ConfigMap
 
-Deletes the ConfigMap that holds orderer configuration, genesis material, and optional mTLS CA bundles. Does not remove the local generated config directory.
+Deletes the ConfigMap that holds orderer configuration, genesis material, and optional mTLS CA bundles. Removes its rendered manifest, but not the local generated config directory.
 
 ```yaml
 - name: Remove the orderer Kubernetes ConfigMap
@@ -1200,6 +1212,10 @@ Deletes the ConfigMap that holds orderer configuration, genesis material, and op
     orderer_k8s_resource_name: "{{ inventory_hostname }}"
     # Kubernetes namespace used for orderer resources.
     k8s_namespace: "chaguar-orderer"
+    # Directory of this host's rendered manifests, inside its owner's directory.
+    k8s_manifests_dir: "out/k8s/OrdererOrg1/orderer-router-1"
+    # Applies the rendered manifests to the cluster, `true` when not set; when `false`, the k8s tasks only write the files.
+    k8s_apply: false
   ansible.builtin.include_role:
     name: lfdt.chaguar.orderer
     tasks_from: k8s/config/rm
@@ -1237,6 +1253,12 @@ Resolves orderer MSP and TLS file locations and renders the Kubernetes Secret. T
     orderer_component_type: "consensus"
     # Kubernetes namespace used for orderer resources.
     k8s_namespace: "chaguar-orderer"
+    # Control-node directory holding the rendered Secrets, one directory per owner, kept apart from the other manifests.
+    k8s_manifests_private_root: "out/k8s-private"
+    # Directory of this host's rendered Secrets, inside its owner's directory in the private tree.
+    k8s_manifests_private_dir: "out/k8s-private/OrdererOrg1/orderer-router-1"
+    # Applies the rendered manifests to the cluster, `true` when not set; when `false`, the k8s tasks only write the files.
+    k8s_apply: false
   ansible.builtin.include_role:
     name: lfdt.chaguar.orderer
     tasks_from: k8s/crypto/transfer
@@ -1246,7 +1268,7 @@ Resolves orderer MSP and TLS file locations and renders the Kubernetes Secret. T
 
 > Remove the orderer Kubernetes Secret
 
-Deletes the Secret that stores orderer MSP and TLS material. Does not remove the local MSP and TLS directories under the orderer config path.
+Deletes the Secret that stores orderer MSP and TLS material. Removes its rendered manifest from the private tree, but not the local MSP and TLS directories under the orderer config path.
 
 ```yaml
 - name: Remove the orderer Kubernetes Secret
@@ -1255,6 +1277,10 @@ Deletes the Secret that stores orderer MSP and TLS material. Does not remove the
     orderer_k8s_resource_name: "{{ inventory_hostname }}"
     # Kubernetes namespace used for orderer resources.
     k8s_namespace: "chaguar-orderer"
+    # Directory of this host's rendered Secrets, inside its owner's directory in the private tree.
+    k8s_manifests_private_dir: "out/k8s-private/OrdererOrg1/orderer-router-1"
+    # Applies the rendered manifests to the cluster, `true` when not set; when `false`, the k8s tasks only write the files.
+    k8s_apply: false
   ansible.builtin.include_role:
     name: lfdt.chaguar.orderer
     tasks_from: k8s/crypto/rm
